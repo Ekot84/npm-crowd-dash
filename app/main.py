@@ -345,6 +345,8 @@ async def reports_send(
     recipient: str = Form(...),
     subject: str = Form(...),
     body: str = Form(...),
+    sort: str = Form(""),
+    dir: str = Form(""),
 ):
     """The only place this app ever actually sends an abuse report — always
     a direct result of someone reviewing the recipient/text on the Reports
@@ -353,23 +355,20 @@ async def reports_send(
     pending list and can't be double-reported by accident; on failure it's
     recorded as 'failed' so it stays reportable and the failure is visible
     in the history below, but doesn't silently block a retry."""
+    def render_queue(message: str, *, message_ok: bool = False):
+        return templates.TemplateResponse(
+            request, "partials/reports_list.html",
+            _reports_context(message=message, message_ok=message_ok, sort=sort, direction=dir),
+        )
+
     try:
         ipaddress.ip_address(ip)
     except ValueError:
-        return templates.TemplateResponse(
-            request, "partials/reports_list.html",
-            _reports_context(message="Invalid IP address.", message_ok=False),
-        )
+        return render_queue("Invalid IP address.")
 
     recipient = recipient.strip()
     if not recipient:
-        return templates.TemplateResponse(
-            request, "partials/reports_list.html",
-            _reports_context(
-                message=f"Enter a recipient address before sending the report for {ip}.",
-                message_ok=False,
-            ),
-        )
+        return render_queue(f"Enter a recipient address before sending the report for {ip}.")
 
     summary = db.ip_summary(ip)
     times_banned = summary["times_banned"] if summary else 0
@@ -393,16 +392,10 @@ async def reports_send(
     except Exception as exc:
         log.exception("abuse report send failed for %s", ip)
         db.record_abuse_report(ip, times_banned_at_send=times_banned, recipient=recipient, status="failed")
-        return templates.TemplateResponse(
-            request, "partials/reports_list.html",
-            _reports_context(message=f"Failed to send report for {ip} to {recipient}: {exc}", message_ok=False),
-        )
+        return render_queue(f"Failed to send report for {ip} to {recipient}: {exc}")
 
     db.record_abuse_report(ip, times_banned_at_send=times_banned, recipient=recipient, status="sent")
-    return templates.TemplateResponse(
-        request, "partials/reports_list.html",
-        _reports_context(message=f"Report for {ip} sent to {recipient}."),
-    )
+    return render_queue(f"Report for {ip} sent to {recipient}.", message_ok=True)
 
 
 @app.get("/partials/abuse-report")

@@ -49,7 +49,10 @@
                     </td>
                 </tr>
                 <tr class="hint-row">
-                    <td colspan="{{ 5 if show_abuse else 4 }}"><div id="review-{{ row.ip | replace('.', '_') }}"></div></td>
+                    <td colspan="{{ 5 if show_abuse else 4 }}">
+                        <div id="review-{{ row.ip | replace('.', '_') }}"
+                             hx-vals='{"sort":"{{ sort }}","dir":"{{ dir }}"}'></div>
+                    </td>
                 </tr>
                 {% else %}
                 <tr><td colspan="{{ 5 if show_abuse else 4 }}" class="empty">Nothing waiting to be reported.</td></tr>
